@@ -34,7 +34,7 @@ export function GiftReveal({ payload, theme, senderName }: Props) {
       {(payload.giftLink || payload.giftCode) && (
         <div
           className="gift-ticket reveal-item"
-          style={{ animationDelay: '550ms', ['--ticket-bg' as string]: theme.paper.gradient }}
+          style={{ animationDelay: '550ms', ['--ticket-bg' as string]: `linear-gradient(135deg, color-mix(in srgb, ${theme.colors.primary} 78%, #000), color-mix(in srgb, ${theme.colors.primary} 48%, #000))` }}
           data-testid="gift-ticket"
         >
           <div className="stub" aria-hidden="true">{theme.ribbon.emoji}</div>
