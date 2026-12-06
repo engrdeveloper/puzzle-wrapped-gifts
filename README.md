@@ -6,7 +6,9 @@ Built for the [Netlify Unwrapped](https://www.netlify.com/unwrapped/) hackathon,
 
 ## Demo
 
-A 93-second voiceover walkthrough: [docs/demo/puzzle-wrapped-demo.mp4](docs/demo/puzzle-wrapped-demo.mp4). Live app: https://puzzle-wrapped.netlify.app
+A 112-second voiceover walkthrough: [docs/demo/puzzle-wrapped-demo.mp4](docs/demo/puzzle-wrapped-demo.mp4). It follows one gift from start to finish: AI turns shared memories into riddles, the sender tweaks one and adds a message, a photo and a gift link ("A coffee on me ☕"), the recipient unwraps layer by layer with a hint when stuck, and their video reaction lands back on the sender's dashboard. Live app: https://puzzle-wrapped.netlify.app
+
+(The demo was recorded locally with pre-written AI replies. The photo and reaction clip are AI-generated samples, and the gift code is a sample.)
 
 ## Features
 
