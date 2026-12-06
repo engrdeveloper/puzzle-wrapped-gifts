@@ -18,6 +18,30 @@ A 93-second voiceover walkthrough: [docs/demo/puzzle-wrapped-demo.mp4](docs/demo
 - **Mobile-first responsive design**: Works beautifully on all devices
 - **Accessibility**: Reduced motion support, proper ARIA labels, keyboard navigation
 - **Real-time progress tracking**: Sender can see recipient's progress
+- **✨ AI riddle writer (new)**: Type a few shared memories and AI drafts emotional riddle + answer pairs you can edit before saving. Writing riddles by hand still works exactly as before.
+- **💡 AI hints (new)**: Stuck? "Need a hint?" reveals up to 3 progressively clearer hints for the current layer (vague → clearer → near-giveaway). Hints are generated server-side, checked so they never contain the answer, and cached so repeat clicks cost nothing.
+- **🎁 Rich gift reveal (new)**: The hidden gift holds a heartfelt message, a photo (served only after the last layer), and a gift link with a label and optional code ("A coffee on me ☕").
+- **🎥 Reactions sent back (new)**: After the reveal the recipient can record a 15-second video selfie, a voice clip, or a text note. It appears only on the sender's private dashboard.
+
+## Netlify primitives used
+
+| Primitive | What it does here |
+|-----------|-------------------|
+| **Netlify Server** | Hono backend in `netlify/server/index.ts`: checks every guess, gates the gift, photo and reactions, enforces rate limits and AI cost caps |
+| **Netlify Blobs** | Stores gifts, photos, cached hints, AI usage counters and reactions, all with `consistency: "strong"` |
+| **Netlify AI Gateway** | Writes riddles and hints with `gpt-4.1-mini` through the official OpenAI SDK. The gateway injects `OPENAI_API_KEY` / `OPENAI_BASE_URL`, so there are no keys in the code |
+
+### AI cost caps
+
+The Free plan has a hard monthly credit limit, so AI use is capped server-side and always fails soft:
+
+- 3 AI riddle drafts per visitor IP per hour
+- 3 hints per layer (the sender's own hint, if any, is used as hint 1 for free)
+- 150 AI calls per day across the whole site
+- Output capped at 400 tokens for riddles and 80 for hints
+- The demo gift uses pre-written hints (no AI cost)
+
+When a cap is hit or the AI errors, the sender is told to write riddles by hand and the hint button says hints are resting.
 
 ## How Netlify Server is Used
 
@@ -113,14 +137,17 @@ npx netlify deploy --build --prod --auth "$NETLIFY_AUTH_TOKEN"
 
 ### Environment Variables
 
-No environment variables are required for basic deployment. The app uses Netlify Blobs which are automatically configured.
+No environment variables are required. Netlify Blobs and AI Gateway are configured automatically (AI Gateway needs at least one production deploy before it activates).
+
+For recording demos locally without spending AI credits, start `AI_MOCK=1 npx netlify dev`. The mock only activates under `netlify dev` (it also requires `NETLIFY_LOCAL=true`) and can never be enabled by a request. Do not set `AI_MOCK` on the deployed site.
 
 ## Project Structure
 
 ```
 ├── netlify/
 │   └── server/
-│       └── index.ts      # Netlify Server backend (Hono)
+│       ├── index.ts      # Netlify Server backend (Hono)
+│       └── lib/          # Caps, hint/riddle logic, gating rules, local AI mock
 ├── src/
 │   ├── components/       # React components
 │   ├── pages/            # Route pages
@@ -142,8 +169,13 @@ No environment variables are required for basic deployment. The app uses Netlify
 | POST | `/api/gifts/recipient/:token/guess` | Submit an answer guess |
 | GET | `/api/gifts/sender/:token` | Get full gift data for sender |
 | PUT | `/api/gifts/sender/:token` | Update gift (before opened) |
-| POST | `/api/images` | Upload an image |
-| GET | `/api/images/:key` | Get uploaded image |
+| POST | `/api/images` | Upload a photo (JPEG/PNG/GIF/WebP, max 5MB, magic-byte checked) |
+| GET | `/api/gifts/recipient/:token/photo` | Gift photo, 403 until every layer is unwrapped |
+| GET | `/api/gifts/sender/:token/photo` | Gift photo for the sender |
+| POST | `/api/ai/riddles` | Draft riddles from shared memories (AI Gateway, capped) |
+| POST | `/api/gifts/recipient/:token/hint` | Next hint for the current layer (max 3) |
+| POST | `/api/gifts/recipient/:token/reaction` | Send a video, voice or text reaction (only after unwrap, max 5.5MB) |
+| GET | `/api/gifts/sender/:token/reaction/media` | Reaction video/audio for the sender (supports Range for Safari) |
 | POST | `/api/demo/seed` | Seed demo gift |
 | GET | `/api/health` | Health check |
 
@@ -154,6 +186,8 @@ No environment variables are required for basic deployment. The app uses Netlify
 - Payload is only returned after all layers are correctly answered
 - Rate limiting: 10 guesses per minute per gift
 - Sender token is separate from recipient token
+- The photo, reaction upload and reaction playback are all gated server-side (photo after full unwrap; reactions viewable only with the sender token)
+- Hints are only generated for the layer the recipient is on, never include the gift contents in the prompt, and are filtered so they never contain an accepted answer
 
 ## License
 

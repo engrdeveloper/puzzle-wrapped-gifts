@@ -74,6 +74,7 @@ test.describe('v2: AI riddles, hints, photo + gift link, reactions', () => {
     await page.getByTestId('hint-button').click()
     await expect(page.getByTestId('hint-area')).toContainText(/Hint 2|resting/)
     await page.getByTestId('hint-area').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(900)
     await shot('02-hint-ui')
 
     await page.fill('#answer-input', 'Rooftop Café')
