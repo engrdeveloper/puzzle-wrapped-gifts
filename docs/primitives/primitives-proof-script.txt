@@ -1,0 +1,36 @@
+Puzzle Wrapped: Netlify primitives in action — proof video script
+Voice: en-US-AndrewMultilingualNeural, rate +0% (edge-tts). Music: original soft synthesized bed, ducked under the voice (no third-party samples).
+Site: https://puzzle-wrapped.netlify.app (site 73b34630-1a35-4d94-8ca6-86f8f9916800), production deploy 6b155278b285cd5ea7b66565.
+Terminal scenes show REAL output of commands run with the box's authenticated Netlify CLI (netlify api getSiteDeploy, netlify blobs:list/get, netlify api getAIGatewayProviders) filtered with jq/sed. Keys are masked or counts only; no values, tokens or env values are shown.
+The on-page network overlay is built from Playwright response logging against the live site (not browser devtools); the gift token in the path is masked.
+Real AI calls on production: 2 (1 riddle draft, 1 hint). Test gift, photo and hint cache were deleted afterwards; usage counters were left alone.
+
+[000.3s] (Title card)
+Here's Puzzle Wrapped, running on three Netlify primitives. Let's prove it.
+
+[006.4s] (Netlify Server: code (netlify/server/index.ts, Hono guess route))
+First, Netlify Server. The whole API is one Hono app. The guess check lives right here, on the server, so the answers never reach the browser.
+
+[016.8s] (Netlify Server: CLI proof (getSiteDeploy + /api/health headers))
+And it's really deployed. The Netlify CLI shows the production deploy, ready, with a server script attached.
+
+[024.6s] (Netlify Server: live site, wrong guess rejected (on-page request/response log))
+Now the live site. I type a wrong answer, and the server says no. That's a real request to slash api, answered by Netlify.
+
+[034.3s] (Netlify Blobs: code (getStore, consistency strong))
+Next, Netlify Blobs. Every store opens with strong consistency, so a write is visible to the very next request.
+
+[043.7s] (Netlify Blobs: CLI (blobs:list counts and masked keys))
+Here are the real stores, listed from the CLI. Counts and keys only, never values. There's even a cached AI hint.
+
+[052.7s] (AI Gateway: code (OpenAI SDK, gpt-4.1-mini, caps))
+Finally, AI Gateway. The official OpenAI SDK, with no API key in the code. Netlify injects it at runtime. The model is gpt-4.1-mini, with tight caps.
+
+[068.1s] (AI Gateway: live AI riddle draft (real call 1 of 2))
+On the live site, AI Gateway drafts riddles from two memories.
+
+[075.2s] (AI Gateway: live AI hint 2 (real call 2 of 2))
+And when Emma asks for a second hint, it writes a fresh clue that never gives the answer away.
+
+[082.3s] (End card)
+puzzle-wrapped dot netlify dot app. Netlify Server, Blobs, and AI Gateway.
