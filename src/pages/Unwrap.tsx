@@ -4,6 +4,8 @@ import { ThemedGiftBox } from '../components/ThemedGiftBox'
 import { ThemedConfetti } from '../components/ThemedConfetti'
 import { ThemeProvider, useTheme } from '../components/ThemeProvider'
 import { getTheme, Theme } from '../themes'
+import { GiftReveal, type RevealPayload } from '../components/GiftReveal'
+import { ReactionRecorder } from '../components/ReactionRecorder'
 
 interface GiftData {
   id: string
@@ -15,12 +17,9 @@ interface GiftData {
   opened: boolean
   question: string | null
   hints: string[] | null
-  payload: {
-    message: string
-    giftCode?: string
-    giftLink?: string
-    imageKey?: string
-  } | null
+  hintsLeft?: number
+  payload: RevealPayload | null
+  reactionSent?: boolean
 }
 
 function UnwrapContent() {
@@ -33,7 +32,8 @@ function UnwrapContent() {
   const [answer, setAnswer] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [wrongAnswer, setWrongAnswer] = useState(false)
-  const [showHint, setShowHint] = useState(false)
+  const [hintBusy, setHintBusy] = useState(false)
+  const [hintNote, setHintNote] = useState('')
   const [tearing, setTearing] = useState(false)
   const [showConfetti, setShowConfetti] = useState(false)
   const [justOpened, setJustOpened] = useState(false)
@@ -105,7 +105,7 @@ function UnwrapContent() {
           setTearing(true)
         }
         setAnswer('')
-        setShowHint(false)
+        setHintNote('')
 
         const delay = prefersReducedMotion ? 100 : 800
         setTimeout(() => {
@@ -132,7 +132,8 @@ function UnwrapContent() {
                     ...prev,
                     currentLayer: data.currentLayer,
                     question: data.question,
-                    hints: data.hints,
+                    hints: data.hints ?? [],
+                    hintsLeft: data.hintsLeft ?? 3,
                   }
                 : null
             )
@@ -146,6 +147,24 @@ function UnwrapContent() {
       setError(err instanceof Error ? err.message : 'Something went wrong')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const askHint = async () => {
+    if (hintBusy || !gift) return
+    setHintBusy(true)
+    setHintNote('')
+    try {
+      const res = await fetch(`/api/gifts/recipient/${token}/hint`, { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (Array.isArray(data.hints)) {
+        setGift((prev) => (prev ? { ...prev, hints: data.hints, hintsLeft: data.hintsLeft ?? prev.hintsLeft } : prev))
+      }
+      if (data.message) setHintNote(data.message)
+    } catch {
+      setHintNote('Hints are resting for now. Trust your memories!')
+    } finally {
+      setHintBusy(false)
     }
   }
 
@@ -265,22 +284,42 @@ function UnwrapContent() {
                 </button>
               </form>
 
-              {gift.hints && gift.hints.length > 0 && gift.hints[0] && (
-                <div className="mt-4">
-                  {showHint ? (
-                    <p style={{ color: theme.colors.accent }} className="text-sm">
-                      💡 {gift.hints[0]}
-                    </p>
-                  ) : (
+              <div className="mt-5 space-y-3" data-testid="hint-area">
+                {(gift.hints ?? []).map((h, i) => (
+                  <div
+                    key={`${gift.currentLayer}-${i}`}
+                    className="hint-tag"
+                    style={{ ['--tilt' as string]: `${i % 2 === 0 ? -0.6 : 0.5}deg` }}
+                    data-testid="hint-tag"
+                  >
+                    <span className="text-xs font-bold uppercase tracking-wider mr-2" style={{ color: theme.colors.accent }}>
+                      Hint {i + 1}
+                    </span>
+                    {h}
+                  </div>
+                ))}
+                <div className="flex flex-col items-center gap-2">
+                  <div className="hint-meter" aria-label={`${3 - (gift.hintsLeft ?? 3)} of 3 hints used`}>
+                    {[0, 1, 2].map((i) => (
+                      <span key={i} className={i < 3 - (gift.hintsLeft ?? 3) ? 'on' : ''} />
+                    ))}
+                  </div>
+                  {(gift.hintsLeft ?? 3) > 0 && (
                     <button
-                      onClick={() => setShowHint(true)}
-                      className="opacity-40 text-sm hover:opacity-60"
+                      type="button"
+                      onClick={askHint}
+                      disabled={hintBusy}
+                      className="text-sm font-semibold rounded-full px-4 py-1.5 transition-opacity hover:opacity-100 opacity-80"
+                      style={{ border: `1px dashed ${theme.colors.accent}`, color: theme.colors.accent }}
+                      aria-busy={hintBusy}
+                      data-testid="hint-button"
                     >
-                      Need a hint?
+                      {hintBusy ? '🔍 Thinking…' : (gift.hints?.length ?? 0) === 0 ? '💡 Need a hint?' : '💡 A clearer hint, please'}
                     </button>
                   )}
+                  {hintNote && <p className="text-xs opacity-70" role="status">{hintNote}</p>}
                 </div>
-              )}
+              </div>
 
               {wrongAnswer && (
                 <p className="mt-4 text-sm" style={{ color: '#f87171' }} role="alert">
@@ -292,50 +331,15 @@ function UnwrapContent() {
         )}
 
         {gift.opened && gift.payload && (
-          <div className="card-festive bounce-in">
-            <div className="text-5xl mb-4">🎉</div>
-            <h2 
-              className="text-2xl font-bold mb-4"
-              style={{ color: theme.colors.accent }}
-            >
-              You unwrapped it!
-            </h2>
-
-            {gift.payload.imageKey && (
-              <img
-                src={`/api/images/${gift.payload.imageKey}`}
-                alt="Gift"
-                className="rounded-xl mb-4 max-h-64 mx-auto object-cover"
-              />
-            )}
-
-            <p className="text-lg mb-6 whitespace-pre-wrap">{gift.payload.message}</p>
-
-            {gift.payload.giftCode && (
-              <div 
-                className="rounded-xl p-4 mb-4"
-                style={{ backgroundColor: 'var(--theme-card-bg)' }}
-              >
-                <p className="text-sm opacity-60 mb-1">Gift Code</p>
-                <p 
-                  className="font-mono text-xl font-bold"
-                  style={{ color: theme.colors.accent }}
-                >
-                  {gift.payload.giftCode}
-                </p>
-              </div>
-            )}
-
-            {gift.payload.giftLink && (
-              <a
-                href={gift.payload.giftLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary inline-block"
-              >
-                🔗 Open Gift Link
-              </a>
-            )}
+          <div className="space-y-6">
+            <div className="bounce-in">
+              <div className="text-5xl mb-2">🎉</div>
+              <h2 className="text-2xl font-bold" style={{ color: theme.colors.accent }}>
+                You unwrapped it!
+              </h2>
+            </div>
+            <GiftReveal payload={gift.payload} theme={theme} senderName={gift.senderName} />
+            {token && <ReactionRecorder token={token} senderName={gift.senderName} alreadySent={gift.reactionSent && !justOpened} />}
           </div>
         )}
 

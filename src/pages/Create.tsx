@@ -4,6 +4,7 @@ import { ThemePicker } from '../components/ThemePicker'
 import { ThemedGiftBox } from '../components/ThemedGiftBox'
 import { getTheme } from '../themes'
 import { useTheme } from '../components/ThemeProvider'
+import { AiRiddleWriter, type DraftRiddle } from '../components/AiRiddleWriter'
 
 interface Layer {
   question: string
@@ -29,6 +30,8 @@ export function Create() {
   const [message, setMessage] = useState('')
   const [giftCode, setGiftCode] = useState('')
   const [giftLink, setGiftLink] = useState('')
+  const [giftLinkLabel, setGiftLinkLabel] = useState('')
+  const [aiFresh, setAiFresh] = useState(false)
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
 
@@ -57,6 +60,18 @@ export function Create() {
     setLayers(newLayers)
   }
 
+  const applyDrafts = (drafts: DraftRiddle[]) => {
+    const kept = layers.filter((l) => l.question.trim() || l.answers.some((a) => a.trim()))
+    const drafted: Layer[] = drafts.map((d) => ({
+      question: d.question,
+      answers: d.answers.length ? d.answers : [''],
+      hints: [d.hint || ''],
+    }))
+    setLayers([...kept, ...drafted].slice(0, 5))
+    setAiFresh(true)
+    setTimeout(() => setAiFresh(false), 2500)
+  }
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
@@ -64,6 +79,11 @@ export function Create() {
         setError('Image must be under 5MB')
         return
       }
+      if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+        setError('Photo must be a JPEG, PNG, GIF or WebP image')
+        return
+      }
+      setError('')
       setImageFile(file)
       const reader = new FileReader()
       reader.onload = () => setImagePreview(reader.result as string)
@@ -82,7 +102,10 @@ export function Create() {
         const formData = new FormData()
         formData.append('image', imageFile)
         const imgRes = await fetch('/api/images', { method: 'POST', body: formData })
-        if (!imgRes.ok) throw new Error('Failed to upload image')
+        if (!imgRes.ok) {
+          const imgErr = await imgRes.json().catch(() => ({}))
+          throw new Error(imgErr.error || 'Failed to upload image')
+        }
         const imgData = await imgRes.json()
         imageKey = imgData.imageKey
       }
@@ -111,6 +134,7 @@ export function Create() {
             message: message.trim(),
             giftCode: giftCode.trim() || undefined,
             giftLink: giftLink.trim() || undefined,
+            giftLinkLabel: giftLinkLabel.trim() || undefined,
             imageKey,
           },
         }),
@@ -232,11 +256,19 @@ export function Create() {
               Each correct answer unwraps one layer. Add 1-5 riddles about shared memories.
             </p>
 
+            <AiRiddleWriter onDrafted={applyDrafts} />
+
+            <div className="flex items-center gap-3 text-xs uppercase tracking-widest opacity-50" aria-hidden="true">
+              <span className="flex-1 h-px" style={{ backgroundColor: 'var(--theme-card-border)' }} />
+              or write your own
+              <span className="flex-1 h-px" style={{ backgroundColor: 'var(--theme-card-border)' }} />
+            </div>
+
             {layers.map((layer, i) => (
               <fieldset 
                 key={i} 
-                className="rounded-xl p-4 space-y-4"
-                style={{ backgroundColor: 'var(--theme-card-bg)' }}
+                className={`rounded-xl p-4 space-y-4 ${aiFresh ? 'drop-in' : ''}`}
+                style={{ backgroundColor: 'var(--theme-card-bg)', animationDelay: aiFresh ? `${i * 90}ms` : undefined }}
               >
                 <legend className="flex justify-between items-center w-full">
                   <span className="font-bold" style={{ color: theme.colors.accent }}>
@@ -344,37 +376,56 @@ export function Create() {
               />
             </div>
 
-            <div>
-              <label htmlFor="giftCode" className="block text-sm font-semibold opacity-80 mb-2">
-                Gift Code (optional)
-              </label>
-              <input
-                id="giftCode"
-                type="text"
-                value={giftCode}
-                onChange={(e) => setGiftCode(e.target.value)}
-                placeholder="GIFT-CODE-123"
-                className="input-festive"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="giftLink" className="block text-sm font-semibold opacity-80 mb-2">
-                Gift Link (optional)
-              </label>
-              <input
-                id="giftLink"
-                type="url"
-                value={giftLink}
-                onChange={(e) => setGiftLink(e.target.value)}
-                placeholder="https://..."
-                className="input-festive"
-              />
-            </div>
+            <fieldset className="rounded-xl p-4 space-y-3" style={{ backgroundColor: 'var(--theme-card-bg)' }}>
+              <legend className="font-bold text-sm" style={{ color: theme.colors.accent }}>🎟️ Gift link (optional)</legend>
+              <div className="grid md:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="giftLinkLabel" className="block text-sm font-semibold opacity-80 mb-2">
+                    Label
+                  </label>
+                  <input
+                    id="giftLinkLabel"
+                    type="text"
+                    value={giftLinkLabel}
+                    maxLength={80}
+                    onChange={(e) => setGiftLinkLabel(e.target.value)}
+                    placeholder="A coffee on me ☕"
+                    className="input-festive"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="giftCode" className="block text-sm font-semibold opacity-80 mb-2">
+                    Code (optional)
+                  </label>
+                  <input
+                    id="giftCode"
+                    type="text"
+                    value={giftCode}
+                    onChange={(e) => setGiftCode(e.target.value)}
+                    placeholder="GIFT-CODE-123"
+                    className="input-festive"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="giftLink" className="block text-sm font-semibold opacity-80 mb-2">
+                  Link
+                </label>
+                <input
+                  id="giftLink"
+                  type="url"
+                  value={giftLink}
+                  onChange={(e) => setGiftLink(e.target.value)}
+                  placeholder="https://..."
+                  className="input-festive"
+                />
+              </div>
+              <p className="text-xs opacity-50">An e-gift card, tickets, a playlist... Revealed only after the last layer.</p>
+            </fieldset>
 
             <div>
               <label htmlFor="imageUpload" className="block text-sm font-semibold opacity-80 mb-2">
-                Image (optional, max 5MB)
+                📸 A photo of you two (optional, max 5MB)
               </label>
               <input
                 id="imageUpload"

@@ -16,13 +16,21 @@ interface SenderGiftData {
   createdAt: string
   guessCount: number
   recipientUrl: string
-  layers: { question: string; hints: string[] }[]
+  layers: { question: string; hints: string[]; hintsUsed?: number }[]
   payload: {
     message: string
     giftCode?: string
     giftLink?: string
-    imageKey?: string
+    giftLinkLabel?: string
+    photoUrl?: string
   }
+  reaction: {
+    kind: 'video' | 'audio' | 'text'
+    contentType: string
+    text?: string
+    createdAt: string
+    mediaUrl?: string
+  } | null
 }
 
 function SenderContent() {
@@ -190,6 +198,36 @@ function SenderContent() {
           </div>
         </div>
 
+        {gift.reaction ? (
+          <div className="card-festive mb-6 drop-in" data-testid="sender-reaction" style={{ borderColor: theme.colors.accent }}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold">💌 {gift.recipientName}'s reaction</h2>
+              <span className="text-xs opacity-60">{new Date(gift.reaction.createdAt).toLocaleString()}</span>
+            </div>
+            {gift.reaction.kind === 'video' && gift.reaction.mediaUrl && (
+              <div className="reaction-stage" style={{ maxWidth: 340 }}>
+                <video key={gift.reaction.mediaUrl} src={gift.reaction.mediaUrl} controls playsInline preload="metadata" data-testid="sender-reaction-video" />
+              </div>
+            )}
+            {gift.reaction.kind === 'audio' && gift.reaction.mediaUrl && (
+              <div className="rounded-2xl p-5 text-center" style={{ background: 'var(--theme-card-bg)' }}>
+                <div className="text-4xl mb-2">🎙️</div>
+                <audio key={gift.reaction.mediaUrl} src={gift.reaction.mediaUrl} controls className="w-full" data-testid="sender-reaction-audio" />
+              </div>
+            )}
+            {gift.reaction.kind === 'text' && (
+              <div className="letter-card">
+                <p className="text-lg whitespace-pre-wrap" data-testid="sender-reaction-text">{gift.reaction.text}</p>
+                <p className="mt-3 text-right font-semibold" style={{ color: theme.colors.accent }}>— {gift.recipientName}</p>
+              </div>
+            )}
+          </div>
+        ) : gift.opened ? (
+          <div className="card-festive mb-6 text-center">
+            <p className="opacity-70">💭 {gift.recipientName} unwrapped it! Their reaction will appear here if they send one.</p>
+          </div>
+        ) : null}
+
         <div className="card-festive mb-6">
           <h2 className="text-lg font-bold mb-4">Share Link</h2>
           <div className="flex gap-2">
@@ -301,6 +339,9 @@ function SenderContent() {
                       </span>
                     </p>
                     <p className="text-sm opacity-60">{layer.question}</p>
+                    {(layer.hintsUsed ?? 0) > 0 && (
+                      <p className="text-xs mt-1" style={{ color: theme.colors.accent }}>💡 {layer.hintsUsed} hint{layer.hintsUsed === 1 ? '' : 's'} used</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -318,6 +359,12 @@ function SenderContent() {
               <p className="text-sm opacity-40 mb-1">Message</p>
               <p className="opacity-80 whitespace-pre-wrap">{gift.payload.message}</p>
             </div>
+            {gift.payload.giftLinkLabel && (
+              <div>
+                <p className="text-sm opacity-40 mb-1">Gift Label</p>
+                <p className="opacity-80">{gift.payload.giftLinkLabel}</p>
+              </div>
+            )}
             {gift.payload.giftCode && (
               <div>
                 <p className="text-sm opacity-40 mb-1">Gift Code</p>
@@ -343,11 +390,11 @@ function SenderContent() {
                 </a>
               </div>
             )}
-            {gift.payload.imageKey && (
+            {gift.payload.photoUrl && (
               <div>
-                <p className="text-sm opacity-40 mb-1">Image</p>
+                <p className="text-sm opacity-40 mb-1">Photo</p>
                 <img
-                  src={`/api/images/${gift.payload.imageKey}`}
+                  src={gift.payload.photoUrl}
                   alt="Gift"
                   className="rounded-xl max-h-48 object-cover"
                 />
