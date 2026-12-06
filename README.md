@@ -58,6 +58,8 @@ npx netlify dev
 # The app will be available at http://localhost:8888
 ```
 
+`netlify dev` serves the Vite app and the Netlify Server together. If `dist/` is left over from a previous `npm run build`, delete it before starting dev so the dev server is not confused with the production files. The demo link `/unwrap/demo-unwrap` resets itself on each visit.
+
 ### Seed Demo Gift
 
 To create a demo gift for testing:
@@ -66,7 +68,7 @@ To create a demo gift for testing:
 curl -X POST http://localhost:8888/api/demo/seed
 ```
 
-Then visit: http://localhost:8888/unwrap/demo-unwrap
+Opening http://localhost:8888/unwrap/demo-unwrap also seeds that demo gift, then resets it so judges always start on the first layer.
 
 ## Running Tests
 
