@@ -4,6 +4,10 @@
 
 Built for the [Netlify Unwrapped](https://www.netlify.com/unwrapped/) hackathon, Week 1 theme "Gifting".
 
+## Demo
+
+A 93-second voiceover walkthrough: [docs/demo/puzzle-wrapped-demo.mp4](docs/demo/puzzle-wrapped-demo.mp4). Live app: https://puzzle-wrapped.netlify.app
+
 ## Features
 
 - **Puzzle-wrapped gifts**: Create digital gifts hidden behind 1-5 layers of riddles
