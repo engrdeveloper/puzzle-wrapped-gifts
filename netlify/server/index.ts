@@ -153,11 +153,11 @@ async function proxyToFrontend(request: Request): Promise<Response> {
 }
 
 async function getGiftsStore() {
-  return getStore("gifts");
+  return getStore({ name: "gifts", consistency: "strong" });
 }
 
 async function getImagesStore() {
-  return getStore("images");
+  return getStore({ name: "images", consistency: "strong" });
 }
 
 app.post("/api/gifts", async (c) => {
